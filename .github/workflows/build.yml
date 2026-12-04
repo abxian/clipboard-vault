@@ -1,0 +1,127 @@
+name: Cross-platform build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS app (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+          - runner: macos-26-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and validate application
+        env:
+          CLIP_ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          ./macos/build.sh
+          app="dist/剪贴匣.app"
+          test "$(lipo -archs "$app/Contents/MacOS/ClipboardVault")" = "$CLIP_ARCH"
+          codesign --verify --strict "$app"
+          cd dist
+          package="clipboard-vault-macos-$CLIP_ARCH.zip"
+          ditto -c -k --keepParent "剪贴匣.app" "$package"
+          shasum -a 256 "$package" > "$package.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clipboard-vault-macos-${{ matrix.arch }}
+          path: dist/clipboard-vault-macos-${{ matrix.arch }}.zip*
+          if-no-files-found: error
+          compression-level: 0
+
+  nas:
+    name: NAS container (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test container
+        env:
+          CLIP_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="clipboard-vault:ci-$CLIP_ARCH"
+          data="clipboard-vault-ci"
+          container="clipboard-vault-ci"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true; docker volume rm "$data" >/dev/null 2>&1 || true' EXIT
+          docker build --tag "$image" .
+          test "$(docker image inspect --format '{{.Architecture}}' "$image")" = "$CLIP_ARCH"
+          docker volume create "$data"
+          docker run --rm --user 0 --entrypoint chown -v "$data:/data" "$image" 10001:10001 /data
+          docker run --rm -v "$data:/data" "$image" init > /dev/null
+          docker run --detach --name "$container" --read-only --cap-drop ALL --security-opt no-new-privileges \
+            -p 127.0.0.1:18792:18792 -v "$data:/data" "$image"
+          curl --retry 15 --retry-connrefused --retry-delay 1 --max-time 4 --fail --silent --show-error \
+            http://127.0.0.1:18792/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18792/api/clips)
+          test "$status" = 401
+          mkdir -p dist
+          cd dist
+          package="clipboard-vault-linux-$CLIP_ARCH.tar.gz"
+          docker image save "$image" | gzip > "$package"
+          sha256sum "$package" > "$package.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: clipboard-vault-linux-${{ matrix.arch }}
+          path: dist/clipboard-vault-linux-${{ matrix.arch }}.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+
+  web:
+    name: Web (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-2025
+            engine: chromium
+          - platform: Linux and Android viewport
+            runner: ubuntu-24.04
+            engine: chromium
+          - platform: macOS and iOS viewport
+            runner: macos-26
+            engine: webkit
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r server/requirements.txt playwright==1.60.0
+      - if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - if: runner.os != 'Linux'
+        run: python -m playwright install ${{ matrix.engine }}
+      - name: Test clipboard web workspace
+        run: python ci/browser_smoke.py ${{ matrix.engine }}

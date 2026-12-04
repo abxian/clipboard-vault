@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7fb">
+  <title>剪贴匣</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1>剪贴匣</h1>
+      </div>
+      {% if authenticated %}<button id="logout" class="quiet">退出登录</button>{% endif %}
+    </div>
+  </header>
+  <main class="shell{% if not authenticated %} login-shell{% endif %}">
+    {% if not authenticated %}
+    <div class="panel login-panel">
+      <div class="login-intro">
+        <h2>打开你的剪贴匣</h2>
+        <p>登录后，在设备间发送和取回剪贴内容。</p>
+      </div>
+      <form id="login">
+        <label for="password">工作区访问密钥</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <button>进入剪贴匣</button>
+      </form>
+      <p id="status" class="login-status" role="status"></p>
+    </div>
+    {% else %}
+    <div class="layout">
+      <section class="workspace-tools" aria-label="发送与设备">
+        <div class="panel composer">
+          <h2>发送到剪贴匣</h2>
+          <form id="send">
+            <textarea id="text" rows="5" required aria-label="待同步文本" aria-describedby="format-hint" placeholder="粘贴文字、链接或代码…"></textarea>
+            <div class="composer-footer">
+              <span id="format-hint">仅支持纯文本</span>
+              <div class="actions">
+                <button type="button" id="paste" class="quiet">粘贴</button>
+                <button>发送</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <details id="device-settings" class="panel device-panel">
+          <summary>连接设备</summary>
+          <form id="pair">
+            <label for="device-name">设备名称</label>
+            <input id="device-name" required maxlength="60" placeholder="例如 MacBook">
+            <button>生成令牌</button>
+          </form>
+          <div id="token-area" hidden>
+            <label for="device-token">设备令牌仅显示一次</label>
+            <input id="device-token" readonly>
+            <button id="copy-token" class="quiet">复制令牌</button>
+          </div>
+          <ul id="devices"></ul>
+        </details>
+      </section>
+      <section class="history-section" aria-labelledby="history-title">
+        <div class="history-header">
+          <h2 id="history-title">同步历史</h2>
+          <span id="history-count" class="history-count"></span>
+        </div>
+        <div class="history-tools">
+          <div class="search-wrap">
+            <input id="search" type="search" aria-label="搜索历史" placeholder="搜索内容或设备">
+          </div>
+          <div class="history-controls">
+            <label class="favorites-filter"><input type="checkbox" id="pinned">仅收藏</label>
+            <select id="history-sort" aria-label="历史排序">
+              <option value="newest">最新在前</option>
+              <option value="oldest">最早在前</option>
+              <option value="pinned">收藏优先</option>
+            </select>
+          </div>
+        </div>
+        <div id="history"></div>
+      </section>
+    </div>
+    <p id="status" class="workspace-status" role="status"></p>
+    {% endif %}
+  </main>
+</body>
+</html>

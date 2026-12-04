@@ -1,0 +1,24 @@
+services:
+  clipboard:
+    build: .
+    environment:
+      CLIP_ORIGIN: "${CLIP_ORIGIN:-http://127.0.0.1:18792}"
+    ports:
+      - "127.0.0.1:${CLIP_HOST_PORT:-18792}:18792"
+    volumes:
+      - ./data:/data
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18792/healthz', timeout=3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
