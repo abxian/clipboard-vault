@@ -78,8 +78,9 @@ jobs:
           docker run --rm -v "$data:/data" "$image" init > /dev/null
           docker run --detach --name "$container" --read-only --cap-drop ALL --security-opt no-new-privileges \
             -p 127.0.0.1:18792:18792 -v "$data:/data" "$image"
-          curl --retry 15 --retry-connrefused --retry-delay 1 --max-time 4 --fail --silent --show-error \
-            http://127.0.0.1:18792/healthz | python -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
+          health=$(curl --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 30 \
+            --max-time 4 --fail --silent --show-error http://127.0.0.1:18792/healthz)
+          printf '%s\n' "$health" | python -c 'import json,sys; assert json.load(sys.stdin)["status"] == "ok"'
           status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18792/api/clips)
           test "$status" = 401
           mkdir -p dist
