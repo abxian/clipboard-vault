@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">剪贴匣</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#65469E</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#F8F6FB</item>
+    </style>
+    <item name="origin" type="id" />
+    <item name="token" type="id" />
+    <item name="connect" type="id" />
+    <item name="draft" type="id" />
+    <item name="send" type="id" />
+    <item name="search" type="id" />
+    <item name="status" type="id" />
+    <item name="settings" type="id" />
+</resources>

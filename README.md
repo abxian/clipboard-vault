@@ -50,3 +50,11 @@ export CLIP_DATA="$(mktemp -d)"
 | Android、iPhone 网页 | Chromium 的 Pixel 和 WebKit 的 iPhone 页面配置。实际手机的系统剪贴板行为需要真机验证。 |
 
 构建结果在每次运行的 **Artifacts** 下下载。容器打包已有网页。Windows、Linux、Android 和 iOS 的客户端入口是网页。
+
+## Android 原生客户端
+
+在 [GitHub Releases](https://github.com/abxian/clipboard-vault/releases) 下载剪贴匣 Android APK（Android 8.0 或更新版本）。打开网页「连接设备」生成设备令牌，在应用里输入工作区 HTTPS 地址和令牌。
+
+应用提供历史、即时搜索、排序和复制，并可在前台读取剪贴板或通过系统分享接收文字。发送由用户确认，设备令牌由 Android Keystore 加密保存。图片、后台自动读取剪贴板和网页管理功能暂不在这个安卓版本内。
+
+开发构建需要 JDK 17、Gradle 8.13 和 Android SDK 36。从项目根运行 `gradle -p android :app:assembleDebug`，或在 Android Studio 打开 `android/`。独立的 **Android client** Actions 负责构建、Lint 和模拟器验收。

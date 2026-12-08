@@ -8,3 +8,11 @@ dist/
 *.sqlite-*
 *.pem
 *.key
+
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore
+*.p12
+*.apk
