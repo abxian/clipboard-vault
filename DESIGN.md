@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | macOS | 菜单栏，纯文本上传与取回，授权后可选择自动上传 | 热键搜索、过滤源应用、离线历史、登录启动。按 Apple 剪贴板权限状态提供反馈。[AppKit 更新](https://developer.apple.com/documentation/updates/appkit) |
 | iOS / iPadOS | Safari 网页或添加到主屏幕，主动粘贴与复制 | 快捷指令收发，原生分享扩展和用户主动的粘贴控件。[UIPasteControl](https://developer.apple.com/documentation/uikit/uipastecontrol) |
-| Android | Chrome 等现代浏览器，主动粘贴与复制 | 分享菜单、快捷设置入口、前台主动同步。Android 10 起读取剪贴板受前台或默认输入法限制。[Android 兼容定义](https://source.android.com/docs/compatibility/10/android-10-cdd) |
+| Android | 原生应用前台发送、系统分享、历史和复制；兼有 Chrome 网页入口 | 快捷设置入口及实际设备验收。Android 10 起读取剪贴板受前台或默认输入法限制。[Android 兼容定义](https://source.android.com/docs/compatibility/10/android-10-cdd) |
 | Windows | 浏览器 | 托盘客户端、主动回填、按用户设置监听剪贴板事件。[Windows 剪贴板监听 API](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-addclipboardformatlistener) |
 | Linux | 浏览器 | 分别验证 X11、Wayland/KDE、Wayland/GNOME。环境缺少合适协议时保留主动收发。[CopyQ 的 Wayland 兼容性](https://copyq.readthedocs.io/en/latest/known-issues.html) |
 

@@ -8,7 +8,7 @@
 2. 网页在「发送到剪贴匣」粘贴或输入文本，再点「发送」。在同步历史点「复制」即可取回。历史支持搜索、收藏和删除。
 3. 在网页「连接设备」生成 Mac 专用令牌。打开 macOS 菜单栏的剪贴板图标，填工作区地址和令牌，点「连接」。
 4. Mac 点「发送当前剪贴板」上传。在历史中点一项将它写入 Mac 剪贴板。可单独开启「自动上传复制的文字」，每次应用重启恢复为关闭。
-5. Android、iPhone/iPad、Windows 和 Linux 使用相同网页。浏览器不支持剪贴板按钮时，可长按或使用系统菜单粘贴、复制。
+5. Android 可安装下面的原生客户端，也可和 iPhone/iPad、Windows、Linux 一样使用网页。浏览器不支持剪贴板按钮时，可长按或使用系统菜单粘贴、复制。
 
 菜单栏接收历史，只有用户选择条目才会写入系统剪贴板。客户端跳过带隐藏、临时或文件标记的剪贴板，也能手动关闭自动上传。剪贴板中未标记的敏感文字仍可能被自动上传。第一版支持每条最多 64 KiB UTF-8 文本。断线重试队列保存在应用内存，退出会清除队列。
 
@@ -48,8 +48,9 @@ export CLIP_DATA="$(mktemp -d)"
 | Linux / NAS | amd64、arm64 容器归档，各附 SHA-256。用 `docker load -i <归档路径>` 载入。 |
 | Windows、Linux、macOS 网页 | 在相应系统上的 Chromium 或 WebKit 运行网页登录、历史、去重和排序验证。 |
 | Android、iPhone 网页 | Chromium 的 Pixel 和 WebKit 的 iPhone 页面配置。实际手机的系统剪贴板行为需要真机验证。 |
+| Android 8.0+ 应用 | 独立的 Android client 工作流构建 APK，并在 Android 模拟器验收。签名试用包从 Releases 下载。 |
 
-构建结果在每次运行的 **Artifacts** 下下载。容器打包已有网页。Windows、Linux、Android 和 iOS 的客户端入口是网页。
+构建结果在每次运行的 **Artifacts** 下下载。容器打包已有网页，Windows、Linux 和 iOS 可直接浏览器访问。
 
 ## Android 原生客户端
 

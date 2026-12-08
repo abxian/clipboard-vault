@@ -76,7 +76,6 @@ with tempfile.TemporaryDirectory() as directory:
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
         enter("origin", "http://10.0.2.2:18798")
         enter("token", token)
-        adb("shell", "input", "keyevent", "4")
         tap(find(PACKAGE + ":id/connect", "resource-id"))
         find("已连接")
         for expected in ("已发送", "已存在，已移到顶部"):
