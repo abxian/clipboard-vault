@@ -2,6 +2,7 @@ package io.github.abxian.clipboardvault;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -11,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PersistableBundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -29,10 +31,12 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -53,6 +57,10 @@ public final class MainActivity extends Activity {
     private static final int WASH = 0xFFEEE7F8;
     private static final int WHITE = 0xFFFFFFFF;
 
+    private static final String OWN_COPY = "io.github.abxian.clipboardvault.HISTORY_COPY";
+    private static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
+    private record AutoDraft(long timestamp, Workspace.Draft draft) {}
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final List<Workspace.Clip> visible = new ArrayList<>();
@@ -60,6 +68,12 @@ public final class MainActivity extends Activity {
     private ConnectionStore store;
     private Workspace workspace;
     private Workspace.Draft retry;
+    private final ArrayDeque<AutoDraft> automatic = new ArrayDeque<>();
+    private ClipboardManager clipboard;
+    private boolean autoUpload;
+    private long observedAt = -1;
+    private boolean waitForRetry;
+    private final ClipboardManager.OnPrimaryClipChangedListener clipboardChanged = this::captureAutomatically;
     private LinearLayout root;
     private EditText composer;
     private EditText query;
@@ -75,7 +89,8 @@ public final class MainActivity extends Activity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!active) return;
-            if (!setup && workspace != null && !busy) refresh(false);
+            waitForRetry = false;
+            if (!setup && workspace != null && !busy && !flushAutomatic()) refresh(false);
             main.postDelayed(this, 8_000);
         }
     };
@@ -83,6 +98,9 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         store = new ConnectionStore(this);
+        clipboard = getSystemService(ClipboardManager.class);
+        autoUpload = store.autoUpload();
+        observedAt = store.uploadedAt();
         acceptShare(getIntent());
         showPairing("");
         work(store::load, previous -> {
@@ -90,6 +108,7 @@ public final class MainActivity extends Activity {
                 workspace = previous;
                 showHistory();
                 refresh(true);
+                captureAutomatically();
             }
         }, error -> message("连接凭据无法读取，请重新连接。"));
     }
@@ -102,13 +121,20 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         active = true;
+        clipboard.addPrimaryClipChangedListener(clipboardChanged);
         main.post(poll);
     }
 
     @Override protected void onPause() {
         active = false;
+        clipboard.removePrimaryClipChangedListener(clipboardChanged);
         main.removeCallbacks(poll);
         super.onPause();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && clipboard != null) captureAutomatically();
     }
 
     @Override protected void onDestroy() {
@@ -139,7 +165,7 @@ public final class MainActivity extends Activity {
         LinearLayout form = column();
         body.addView(form);
         form.addView(heading("连接工作区", 24));
-        form.addView(label("在网页的「连接设备」中生成令牌，然后填写同一个工作区地址。"));
+        form.addView(label("在网页的「连接设备」中用手机名称生成令牌，然后填写工作区地址。"));
         EditText origin = entry("https://工作区地址", R.id.origin,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         origin.setText(initialOrigin);
@@ -164,6 +190,7 @@ public final class MainActivity extends Activity {
                 history = Collections.emptyList();
                 draftText = "";
                 retry = null;
+                resetAutomatic();
                 showPairing("");
                 message("已断开本机连接，可在网页撤销该设备的令牌。");
             });
@@ -191,6 +218,7 @@ public final class MainActivity extends Activity {
             }, rows -> {
                 workspace = candidate;
                 retry = null;
+                resetAutomatic();
                 history = rows;
                 showHistory();
                 message(draftText.isEmpty() ? "已连接" : "确认文字后点「发送」。");
@@ -215,6 +243,26 @@ public final class MainActivity extends Activity {
         settings.setOnClickListener(v -> { if (!busy) showPairing(workspace.origin); });
         bar.addView(settings);
         root.addView(bar);
+
+        Switch auto = new Switch(this);
+        auto.setId(R.id.auto_upload);
+        auto.setText("自动上传剪贴板");
+        auto.setTextColor(INK);
+        auto.setMinHeight(dp(44));
+        auto.setChecked(autoUpload);
+        auto.setOnCheckedChangeListener((view, enabled) -> {
+            autoUpload = enabled;
+            store.setAutoUpload(enabled);
+            if (enabled) {
+                captureAutomatically();
+            } else {
+                automatic.clear();
+                observedAt = store.uploadedAt();
+            }
+        });
+        root.addView(auto);
+        root.addView(label("打开或返回剪贴匣时同步最新文字"));
+
 
         LinearLayout compose = column();
         compose.setBackground(shape(WASH, 18));
@@ -271,6 +319,7 @@ public final class MainActivity extends Activity {
         list.setOnItemClickListener((parent, view, position, id) -> copy(visible.get(position).text()));
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         filter();
+        main.post(this::captureAutomatically);
     }
 
     private void makeRoot() {
@@ -309,7 +358,6 @@ public final class MainActivity extends Activity {
     }
 
     private void paste() {
-        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
         ClipData clip = clipboard.getPrimaryClip();
         CharSequence text = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
         if (text == null || text.length() == 0) {
@@ -322,8 +370,65 @@ public final class MainActivity extends Activity {
     }
 
     private void copy(String text) {
-        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("剪贴匣", text));
+        ClipData clip = ClipData.newPlainText("剪贴匣", text);
+        PersistableBundle tags = new PersistableBundle();
+        tags.putBoolean(OWN_COPY, true);
+        clip.getDescription().setExtras(tags);
+        clipboard.setPrimaryClip(clip);
         message("已复制到本机");
+    }
+
+    private void resetAutomatic() {
+        automatic.clear();
+        autoUpload = false;
+        observedAt = -1;
+        waitForRetry = false;
+        store.setAutoUpload(false);
+        store.setUploadedAt(-1);
+    }
+
+    private void captureAutomatically() {
+        if (!autoUpload || !active || !hasWindowFocus() || setup || workspace == null) return;
+        ClipDescription description = clipboard.getPrimaryClipDescription();
+        if (description == null || description.getTimestamp() == observedAt || ignored(description)) return;
+        ClipData clipped = clipboard.getPrimaryClip();
+        if (clipped == null || clipped.getItemCount() != 1 || ignored(clipped.getDescription())) return;
+        CharSequence value = clipped.getItemAt(0).getText();
+        if (value == null) return;
+        String text = value.toString();
+        long timestamp = clipped.getDescription().getTimestamp();
+        if (timestamp == observedAt || text.trim().isEmpty()
+                || text.getBytes(StandardCharsets.UTF_8).length > Workspace.MAX_TEXT_BYTES) return;
+        if (automatic.size() >= 20) {
+            message("自动上传队列已满，请检查连接后再试。");
+            return;
+        }
+        observedAt = timestamp;
+        automatic.addLast(new AutoDraft(timestamp, new Workspace.Draft(UUID.randomUUID(), text)));
+        flushAutomatic();
+    }
+
+    private boolean ignored(ClipDescription description) {
+        PersistableBundle extras = description.getExtras();
+        return extras != null && (extras.getBoolean(OWN_COPY) || extras.getBoolean(SENSITIVE));
+    }
+
+    private boolean flushAutomatic() {
+        if (!autoUpload || !active || !hasWindowFocus() || setup || busy || waitForRetry || workspace == null) {
+            return false;
+        }
+        AutoDraft item = automatic.peekFirst();
+        if (item == null) return false;
+        Workspace destination = workspace;
+        work(() -> destination.send(item.draft()), merged -> {
+            automatic.remove(item);
+            store.setUploadedAt(item.timestamp());
+            if (automatic.isEmpty()) refresh(false);
+        }, error -> {
+            waitForRetry = true;
+            message("自动上传待重试。 " + errorText(error));
+        });
+        return true;
     }
 
     private void send() {
@@ -376,7 +481,10 @@ public final class MainActivity extends Activity {
                 T value = call.call();
                 main.post(() -> {
                     busy = false;
-                    if (!isDestroyed()) success.accept(value);
+                    if (!isDestroyed()) {
+                        success.accept(value);
+                        flushAutomatic();
+                    }
                 });
             } catch (Exception error) {
                 main.post(() -> {
@@ -501,7 +609,7 @@ public final class MainActivity extends Activity {
             Workspace.Clip clip = visible.get(position);
             String stamp = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                     .format(new Date((long) (clip.lastCopied() * 1000)));
-            ((TextView) card.getChildAt(0)).setText((clip.pinned() ? "★  " : "") + clip.device() + "  ·  " + stamp);
+            ((TextView) card.getChildAt(0)).setText((clip.pinned() ? "★  " : "") + "上传设备：" + clip.device() + "  ·  " + stamp);
             ((TextView) card.getChildAt(1)).setText(clip.text());
             return card;
         }

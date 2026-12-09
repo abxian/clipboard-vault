@@ -50,6 +50,14 @@ final class ConnectionStore {
         prefs.edit().clear().apply();
     }
 
+    boolean autoUpload() { return prefs.getBoolean("autoUpload", false); }
+
+    void setAutoUpload(boolean enabled) { prefs.edit().putBoolean("autoUpload", enabled).apply(); }
+
+    long uploadedAt() { return prefs.getLong("uploadedAt", -1); }
+
+    void setUploadedAt(long timestamp) { prefs.edit().putLong("uploadedAt", timestamp).apply(); }
+
     private static SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);

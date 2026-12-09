@@ -56,6 +56,6 @@ export CLIP_DATA="$(mktemp -d)"
 
 在 [GitHub Releases](https://github.com/abxian/clipboard-vault/releases) 下载剪贴匣 Android APK（Android 8.0 或更新版本）。打开网页「连接设备」生成设备令牌，在应用里输入工作区 HTTPS 地址和令牌。
 
-应用提供历史、即时搜索、排序和复制，并可在前台读取剪贴板或通过系统分享接收文字。发送由用户确认，设备令牌由 Android Keystore 加密保存。图片、后台自动读取剪贴板和网页管理功能暂不在这个安卓版本内。
+应用提供历史、即时搜索、排序和复制，并可在前台读取剪贴板或通过系统分享接收文字。发送由用户确认，设备令牌由 Android Keystore 加密保存。开启「自动上传剪贴板」后，应用获得焦点时读取当前文字，并监听前台剪贴板变化。选项默认关闭，切换工作区后需要重新启用。系统标记为敏感的内容、图片、以及从剪贴匣历史复制出的文字会跳过自动上传。历史显示最近上传设备，连接时请给每台手机单独命名。搜索即时匹配正文或设备名。Android 10 及以上限制普通应用后台读取剪贴板。
 
 开发构建需要 JDK 17、Gradle 8.13 和 Android SDK 36。从项目根运行 `gradle -p android :app:assembleDebug`，或在 Android Studio 打开 `android/`。独立的 **Android client** Actions 负责构建、Lint 和模拟器验收。

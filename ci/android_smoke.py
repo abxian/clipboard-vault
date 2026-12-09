@@ -93,7 +93,39 @@ with tempfile.TemporaryDirectory() as directory:
         adb("shell", "am", "force-stop", PACKAGE)
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
         find(SAMPLE)
-        print("PASS Android emulator: pair, native share twice, deduplicate, search, copy, restore encrypted login")
+        def clipboard_fixture(text, sensitive=False):
+            adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.ClipboardFixtureActivity",
+                "--es", "text", text, "--ez", "sensitive", str(sensitive).lower())
+
+        def records():
+            return {clip["text"]: clip for clip in api("/api/clips")}
+
+        def assert_absent(text):
+            for _ in range(6):
+                assert text not in records()
+                time.sleep(0.25)
+
+        clipboard_fixture("DisabledAuto")
+        assert_absent("DisabledAuto")
+        tap(find(PACKAGE + ":id/auto_upload", "resource-id"))
+        find("DisabledAuto")
+        clipboard_fixture("ForegroundAuto")
+        find("ForegroundAuto")
+        assert records()["ForegroundAuto"]["device"] == "Android CI"
+        enter("search", "android%scI")
+        find("ForegroundAuto")
+        clipboard_fixture("SensitiveAuto", True)
+        assert_absent("SensitiveAuto")
+        sent = records()["ForegroundAuto"]["lastCopied"]
+        tap(find("ForegroundAuto"))
+        find("已复制到本机")
+        time.sleep(1.5)
+        assert records()["ForegroundAuto"]["lastCopied"] == sent
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+        assert find(PACKAGE + ":id/auto_upload", "resource-id").get("checked") == "true"
+        assert records()["ForegroundAuto"]["lastCopied"] == sent
+        print("PASS Android emulator: foreground auto-upload, source search, sensitive skip, no history copy loop, persisted switch")
     finally:
         server.terminate()
         server.wait(timeout=10)
