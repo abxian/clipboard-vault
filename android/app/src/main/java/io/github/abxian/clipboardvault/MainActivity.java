@@ -75,6 +75,7 @@ public final class MainActivity extends Activity {
     private boolean waitForRetry;
     private final ClipboardManager.OnPrimaryClipChangedListener clipboardChanged = this::captureAutomatically;
     private LinearLayout root;
+    private LinearLayout editorPanel;
     private EditText composer;
     private EditText query;
     private Spinner sort;
@@ -265,6 +266,7 @@ public final class MainActivity extends Activity {
 
 
         LinearLayout compose = column();
+        editorPanel = compose;
         compose.setBackground(shape(WASH, 18));
         compose.setPadding(dp(12), dp(7), dp(12), dp(6));
         root.addView(compose, padded(-1, -2, 8));
@@ -323,6 +325,7 @@ public final class MainActivity extends Activity {
     }
 
     private void makeRoot() {
+        editorPanel = null;
         root = column();
         root.setBackgroundColor(PAPER);
         root.setPadding(dp(16), dp(12), dp(16), dp(10));
@@ -331,6 +334,10 @@ public final class MainActivity extends Activity {
             root.setOnApplyWindowInsetsListener((view, insets) -> {
                 var bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 var keyboard = insets.getInsets(WindowInsets.Type.ime());
+                if (editorPanel != null && query != null) {
+                    boolean searching = query.hasFocus() && insets.isVisible(WindowInsets.Type.ime());
+                    editorPanel.setVisibility(searching ? View.GONE : View.VISIBLE);
+                }
                 view.setPadding(dp(16) + bars.left, dp(12) + bars.top,
                         dp(16) + bars.right, dp(10) + Math.max(bars.bottom, keyboard.bottom));
                 return insets;

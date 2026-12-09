@@ -89,6 +89,8 @@ with tempfile.TemporaryDirectory() as directory:
         tap(find(SAMPLE))
         find("已复制到本机")
         enter("search", "androidsmoke")
+        find("androidsmoke")
+        adb("shell", "input", "keyevent", "4")
         find(SAMPLE)
         adb("shell", "am", "force-stop", PACKAGE)
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
@@ -113,6 +115,8 @@ with tempfile.TemporaryDirectory() as directory:
         find("ForegroundAuto")
         assert records()["ForegroundAuto"]["device"] == "Android CI"
         enter("search", "android%scI")
+        find("android cI")
+        adb("shell", "input", "keyevent", "4")
         find("ForegroundAuto")
         clipboard_fixture("SensitiveAuto", True)
         assert_absent("SensitiveAuto")
