@@ -397,7 +397,7 @@ public final class MainActivity extends Activity {
         if (value == null) return;
         String text = value.toString();
         long timestamp = clipped.getDescription().getTimestamp();
-        if (timestamp == observedAt || text.trim().isEmpty()
+        if (timestamp == observedAt || text.trim().isEmpty() || text.trim().equals(workspace.token())
                 || text.getBytes(StandardCharsets.UTF_8).length > Workspace.MAX_TEXT_BYTES) return;
         if (automatic.size() >= 20) {
             message("自动上传队列已满，请检查连接后再试。");

@@ -116,6 +116,8 @@ with tempfile.TemporaryDirectory() as directory:
         find("ForegroundAuto")
         clipboard_fixture("SensitiveAuto", True)
         assert_absent("SensitiveAuto")
+        clipboard_fixture(token)
+        assert_absent(token)
         sent = records()["ForegroundAuto"]["lastCopied"]
         tap(find("ForegroundAuto"))
         find("已复制到本机")
